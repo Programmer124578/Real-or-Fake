@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="hy">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Real or Fake News</title>
+    <style>
+        /* CSS Ձևավորում */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f4f9;
+            color: #333;
+            text-align: center;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            max-width: 400px;
+            width: 100%;
+            margin-top: 20px;
+        }
+        .lang-btn {
+            background-color: #ddd;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            margin-bottom: 20px;
+        }
+        input[type="text"] {
+            width: 90%;
+            padding: 10px;
+            margin: 15px 0;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            font-size: 16px;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            margin: 10px 5px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: 0.3s;
+        }
+        button:hover { background-color: #0056b3; }
+        .btn-real { background-color: #28a745; }
+        .btn-real:hover { background-color: #218838; }
+        .btn-fake { background-color: #dc3545; }
+        .btn-fake:hover { background-color: #c82333; }
+        #question-text {
+            font-size: 1.2em;
+            margin: 20px 0;
+            font-weight: 500;
+        }
+        .leaderboard {
+            text-align: left;
+            margin-top: 20px;
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+        }
+        .leaderboard ol { padding-left: 20px; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+    <button class="lang-btn" onclick="toggleLanguage()">🌐 AM / EN</button>
+
+    <div class="container">
+        <div id="start-screen">
+            <h2 id="ui-title">Խաղ՝ Իրական, թե՞ Կեղծ</h2>
+            <input type="text" id="player-name" placeholder="Գրիր քո անունը..." autocomplete="off">
+            <br>
+            <button onclick="startGame()" id="ui-start-btn">Սկսել խաղը</button>
+        </div>
+
+        <div id="game-screen" class="hidden">
+            <h3 id="ui-score-text">Միավոր: <span id="score-display">0</span></h3>
+            <div id="question-text">Հարցը կհայտնվի այստեղ</div>
+            <button class="btn-real" onclick="checkAnswer(true)" id="ui-real-btn">Իրական</button>
+            <button class="btn-fake" onclick="checkAnswer(false)" id="ui-fake-btn">Կեղծ</button>
+        </div>
+
+        <div id="end-screen" class="hidden">
+            <h2 id="ui-game-over">Խաղն ավարտվեց!</h2>
+            <p id="ui-final-score">Քո միավորը: <span id="final-score-display">0</span></p>
+            
+            <div class="leaderboard">
+                <h3 id="ui-leaderboard-title">🏆 Առաջատարներ (Top 3)</h3>
+                <ol id="leaderboard-list"></ol>
+            </div>
+
+            <button onclick="resetGame()" id="ui-restart-btn">Խաղալ Նորից</button>
+        </div>
+    </div>
+
+    <script>
+        // --- Տվյալներ և Փոփոխականներ ---
+        let currentLang = 'am';
+        let playerName = '';
+        let score = 0;
+        let currentQuestionIndex = 0;
+
+        // UI Լեզուների բառարան
+        const uiText = {
+            am: {
+                title: "Խաղ՝ Իրական, թե՞ Կեղծ",
+                namePlaceholder: "Գրիր քո անունը...",
+                startBtn: "Սկսել խաղը",
+                scoreText: "Միավոր: ",
+                realBtn: "Իրական",
+                fakeBtn: "Կեղծ",
+                gameOver: "Խաղն ավարտվեց!",
+                finalScore: "Քո միավորը: ",
+                leaderboardTitle: "🏆 Առաջատարներ (Top 3)",
+                restartBtn: "Խաղալ Նորից",
+                alertName: "Խնդրում ենք մուտքագրել անունը:"
+            },
+            en: {
+                title: "Real or Fake News Game",
+                namePlaceholder: "Enter your name...",
+                startBtn: "Start Game",
+                scoreText: "Score: ",
+                realBtn: "Real",
+                fakeBtn: "Fake",
+                gameOver: "Game Over!",
+                finalScore: "Your Score: ",
+                leaderboardTitle: "🏆 Leaderboard (Top 3)",
+                restartBtn: "Play Again",
+                alertName: "Please enter your name:"
+            }
+        };
+
+        // Նորությունների Բազա
+        const newsData = [
+            {
+                am: "Բանանը տեխնիկապես համարվում է հատապտուղ:",
+                en: "Bananas are technically considered berries.",
+                isReal: true
+            },
+            {
+                am: "Մարդու ուղեղը արտադրում է բավականաչափ էներգիա փոքրիկ լամպ վառելու համար:",
+                en: "The human brain produces enough electricity to power a small lightbulb.",
+                isReal: true
+            },
+            {
+                am: "Անապատներում երբեք ձյուն չի գալիս:",
+                en: "It never snows in deserts.",
+                isReal: false
+            },
+            {
+                am: "Աշխարհի ամենաերկար պատը Չինական Մեծ Պատն է:",
+                en: "The longest wall in the world is the Great Wall of China.",
+                isReal: true
+            },
+            {
+                am: "Ոսկե ձկնիկի հիշողությունը ընդամենը 3 վայրկյան է:",
+                en: "A goldfish has a memory span of only 3 seconds.",
+                isReal: false
+            }
+        ];
+
+        // Խառնել հարցերը (Shuffle) ամեն խաղից առաջ
+        let shuffledNews = [];
+
+        // --- Ֆունկցիաներ ---
+
+        function toggleLanguage() {
+            currentLang = currentLang === 'am' ? 'en' : 'am';
+            updateUI();
+            if (!document.getElementById('game-screen').classList.contains('hidden')) {
+                showQuestion();
+            }
+        }
+
+        function updateUI() {
+            const ui = uiText[currentLang];
+            document.getElementById('ui-title').innerText = ui.title;
+            document.getElementById('player-name').placeholder = ui.namePlaceholder;
+            document.getElementById('ui-start-btn').innerText = ui.startBtn;
+            document.getElementById('ui-score-text').innerHTML = `${ui.scoreText} <span id="score-display">${score}</span>`;
+            document.getElementById('ui-real-btn').innerText = ui.realBtn;
+            document.getElementById('ui-fake-btn').innerText = ui.fakeBtn;
+            document.getElementById('ui-game-over').innerText = ui.gameOver;
+            document.getElementById('ui-final-score').innerHTML = `${ui.finalScore} <span id="final-score-display">${score}</span>`;
+            document.getElementById('ui-leaderboard-title').innerText = ui.leaderboardTitle;
+            document.getElementById('ui-restart-btn').innerText = ui.restartBtn;
+        }
+
+        function startGame() {
+            const nameInput = document.getElementById('player-name').value.trim();
+            if (nameInput === "") {
+                alert(uiText[currentLang].alertName);
+                return;
+            }
+            playerName = nameInput;
+            score = 0;
+            currentQuestionIndex = 0;
+            document.getElementById('score-display').innerText = score;
+
+            // Խառնել հարցերը նոր խաղի համար
+            shuffledNews = [...newsData].sort(() => Math.random() - 0.5);
+
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('game-screen').classList.remove('hidden');
+            
+            showQuestion();
+        }
+
+        function showQuestion() {
+            if (currentQuestionIndex < shuffledNews.length) {
+                const currentQuestion = shuffledNews[currentQuestionIndex];
+                document.getElementById('question-text').innerText = currentQuestion[currentLang];
+            } else {
+                endGame();
+            }
+        }
+
+        function checkAnswer(userGuess) {
+            const currentQuestion = shuffledNews[currentQuestionIndex];
+            if (userGuess === currentQuestion.isReal) {
+                score += 10; // Ճիշտ պատասխանի համար տալիս ենք 10 միավոր
+                document.getElementById('score-display').innerText = score;
+            }
+            
+            currentQuestionIndex++;
+            showQuestion();
+        }
+
+        function endGame() {
+            document.getElementById('game-screen').classList.add('hidden');
+            document.getElementById('end-screen').classList.remove('hidden');
+            document.getElementById('final-score-display').innerText = score;
+            saveAndShowLeaderboard();
+        }
+
+        function saveAndShowLeaderboard() {
+            // Ստանալ տվյալները LocalStorage-ից կամ ստեղծել դատարկ զանգված
+            let leaderboard = JSON.parse(localStorage.getItem('newsGameLeaderboard')) || [];
+            
+            // Ավելացնել ընթացիկ խաղացողին
+            leaderboard.push({ name: playerName, score: score });
+            
+            // Սորտավորել ըստ միավորների (նվազման կարգով)
+            leaderboard.sort((a, b) => b.score - a.score);
+            
+            // Պահպանել միայն առաջին 3 տեղերը
+            leaderboard = leaderboard.slice(0, 3);
+            
+            // Պահպանել թարմացված ցանկը LocalStorage-ում
+            localStorage.setItem('newsGameLeaderboard', JSON.stringify(leaderboard));
+            
+            // Նկարել էկրանին
+            const listElement = document.getElementById('leaderboard-list');
+            listElement.innerHTML = '';
+            leaderboard.forEach(player => {
+                const li = document.createElement('li');
+                li.innerText = `${player.name} - ${player.score}`;
+                listElement.appendChild(li);
+            });
+        }
+
+        function resetGame() {
+            document.getElementById('end-screen').classList.add('hidden');
+            document.getElementById('start-screen').classList.remove('hidden');
+            document.getElementById('player-name').value = '';
+        }
+
+        // Սկզբնական UI թարմացում
+        updateUI();
+    </script>
+</body>
+</html>
